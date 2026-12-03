@@ -28,15 +28,13 @@ The project has been tested on the following configuration:
 | Board | Raspberry Pi 3 Model B |
 | GPU | Broadcom VideoCore IV |
 | Architecture | ARMv7 (32-bit) |
-| Operating System | Raspberry Pi OS |
+| Operating System | Raspberry Pi OS lite (32 bit) |
 | Compiler | GCC |
 | Language Standard | C++17 |
 | Build System | GNU Make and CMake |
 | GPU Library | V3DLib |
 
-The CPU implementation uses standard C++ and is designed to be portable. The GPU implementation currently targets compatible VideoCore IV hardware and its supporting software stack.
 
-Other hardware and operating system configurations have not yet been verified.
 
 ## Installation
 
