@@ -1,4 +1,4 @@
-#include <pinn/gpu/matmul.h>
+#include <pinn/gpu/runtime.h>
 
 #include <cstddef>
 #include <iostream>
@@ -22,8 +22,8 @@ int main() {
     }
 
     try {
-        pinn::gpu::Matmul matmul(M, N, K);
-        matmul.compute(A, B, C);
+        pinn::gpu::Runtime gpu;
+        gpu.matmul(A, B, C, M, N, K);
     } catch (const std::exception& e) {
         std::cerr << "GPU matmul failed: " << e.what() << '\n';
         return 1;

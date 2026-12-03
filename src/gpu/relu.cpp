@@ -1,4 +1,4 @@
-#include <pinn/gpu/relu.h>
+#include "internal/relu.h"
 
 #include <V3DLib.h>
 

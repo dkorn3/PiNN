@@ -1,5 +1,5 @@
 #include "pinn/cpu/matmul.h"
-#include "pinn/gpu/matmul.h"
+#include "pinn/gpu/runtime.h"
 
 #include <algorithm>
 #include <chrono>
@@ -37,15 +37,16 @@ double benchmark_cpu(
 }
 
 double benchmark_gpu(
-    pinn::gpu::Matmul& context,
+    pinn::gpu::Runtime& context,
     const std::vector<float>& A,
     const std::vector<float>& B,
-    std::vector<float>& C
+    std::vector<float>& C,
+    std::size_t N
 ) {
     const auto start = Clock::now();
 
     for (int i = 0; i < BENCHMARK_RUNS; ++i) {
-        context.compute(A.data(), B.data(), C.data());
+        context.matmul(A.data(), B.data(), C.data(), N, N, N);
     }
 
     const auto end = Clock::now();
@@ -86,7 +87,7 @@ int main() {
     std::cout << "========================================\n";
     std::cout << "Warm-up runs: " << WARMUP_RUNS << '\n';
     std::cout << "Measured runs: " << BENCHMARK_RUNS << '\n';
-    std::cout << "GPU uses a reusable Matmul.\n";
+    std::cout << "GPU uses a shared Runtime with cached Matmul kernels.\n";
     std::cout << "Context setup and kernel compilation are excluded.\n\n";
 
     std::cout << std::left
@@ -101,6 +102,8 @@ int main() {
     std::cout << std::string(64, '-') << '\n';
 
     try {
+        pinn::gpu::Runtime gpu_context;
+
         for (const std::size_t N : sizes) {
             const std::size_t elements = N * N;
 
@@ -114,17 +117,14 @@ int main() {
                 B[i] = distribution(generator);
             }
 
-            // Create the reusable GPU context outside the timed region.
-            pinn::gpu::Matmul gpu_context(N, N, N);
-
             // Warm up both implementations.
             for (int i = 0; i < WARMUP_RUNS; ++i) {
                 pinn::cpu::matmul(
                     A.data(), B.data(), cpu_result.data(), N, N, N
                 );
 
-                gpu_context.compute(
-                    A.data(), B.data(), gpu_result.data()
+                gpu_context.matmul(
+                    A.data(), B.data(), gpu_result.data(), N, N, N
                 );
             }
 
@@ -133,7 +133,7 @@ int main() {
             );
 
             const double gpu_time = benchmark_gpu(
-                gpu_context, A, B, gpu_result
+                gpu_context, A, B, gpu_result, N
             );
 
             float max_error = 0.0f;

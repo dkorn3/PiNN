@@ -1,5 +1,5 @@
 
-#include <pinn/gpu/matmul.h>
+#include "internal/matmul.h"
 
 #include <V3DLib.h>
 #include "Kernels/Matrix.h"
@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdlib>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <limits>
@@ -130,6 +131,13 @@ struct Matmul::Impl {
     {
         // Use the maximum QPU count supported by the detected hardware.
         kernel->setMaxQPUs();
+
+        if (const char* value = std::getenv("PINN_DUMP_KERNEL");
+            value != nullptr && value[0] == '1') {
+            std::ofstream dump("pinn_kernel_fresh.txt");
+            dump << kernel->dump();
+            std::cerr << "PiNN kernel dump written to pinn_kernel_fresh.txt\n";
+        }
 
         std::cerr << "PiNN GPU QPUs: "
                   << kernel->numQPUs() << '\n';

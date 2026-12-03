@@ -1,13 +1,13 @@
-#include <pinn/gpu/matmul.h>
+#include <pinn/gpu/runtime.h>
 
 #include <cmath>
 #include <cstddef>
 #include <iostream>
 #include <stdexcept>
-#include <utility>
 #include <vector>
 
 bool test_case(
+    pinn::gpu::Runtime& gpu,
     const char* name,
     std::size_t M,
     std::size_t N,
@@ -16,10 +16,8 @@ bool test_case(
     const std::vector<float>& B,
     const std::vector<float>& expected
 ) {
-    pinn::gpu::Matmul matmul(M, N, K);
-
     std::vector<float> output(M * N, -999.0f);
-    matmul.compute(A.data(), B.data(), output.data());
+    gpu.matmul(A.data(), B.data(), output.data(), M, N, K);
 
     for (std::size_t i = 0; i < output.size(); ++i) {
         if (std::fabs(output[i] - expected[i]) > 1e-4f) {
@@ -35,14 +33,13 @@ bool test_case(
     return true;
 }
 
-bool test_null_pointer() {
-    pinn::gpu::Matmul matmul(2, 2, 2);
+bool test_null_pointer(pinn::gpu::Runtime& gpu) {
 
     const std::vector<float> B = {1, 2, 3, 4};
     std::vector<float> C(4);
 
     try {
-        matmul.compute(nullptr, B.data(), C.data());
+        gpu.matmul(nullptr, B.data(), C.data(), 2, 2, 2);
     } catch (const std::invalid_argument&) {
         std::cout << "PASS: null pointer rejection\n";
         return true;
@@ -52,31 +49,36 @@ bool test_null_pointer() {
     return false;
 }
 
-bool test_moved_from_object() {
-    pinn::gpu::Matmul original(2, 2, 2);
-    pinn::gpu::Matmul moved(std::move(original));
-
+bool test_runtime_reuse(pinn::gpu::Runtime& gpu) {
     const std::vector<float> A = {1, 2, 3, 4};
-    const std::vector<float> B = {1, 0, 0, 1};
+    const std::vector<float> B = {5, 6, 7, 8};
     std::vector<float> C(4);
 
-    try {
-        original.compute(A.data(), B.data(), C.data());
-    } catch (const std::logic_error&) {
-        std::cout << "PASS: moved-from object rejection\n";
-        return true;
+    const std::vector<float> expected = {19, 22, 43, 50};
+
+    for (int i = 0; i < 2; ++i) {
+        gpu.matmul(A.data(), B.data(), C.data(), 2, 2, 2);
     }
 
-    std::cerr << "FAIL: moved-from object was not rejected\n";
-    return false;
+    for (std::size_t i = 0; i < C.size(); ++i) {
+        if (std::fabs(C[i] - expected[i]) > 1e-4f) {
+            std::cerr << "FAIL: Runtime reuse, index " << i << '\n';
+            return false;
+        }
+    }
+
+    std::cout << "PASS: Runtime repeated-call reuse\\n";
+    return true;
 }
 
 int main() {
+    pinn::gpu::Runtime gpu;
     int failures = 0;
     int tests = 0;
 
     ++tests;
     failures += !test_case(
+        gpu,
         "rectangular multiplication",
         2, 2, 3,
         {1, 2, 3, 4, 5, 6},
@@ -86,6 +88,7 @@ int main() {
 
     ++tests;
     failures += !test_case(
+        gpu,
         "non-multiple-of-16 dimensions",
         3, 5, 3,
         {
@@ -107,6 +110,7 @@ int main() {
 
     ++tests;
     failures += !test_case(
+        gpu,
         "identity multiplication",
         3, 3, 3,
         {
@@ -127,10 +131,10 @@ int main() {
     );
 
     ++tests;
-    failures += !test_null_pointer();
+    failures += !test_null_pointer(gpu);
 
     ++tests;
-    failures += !test_moved_from_object();
+    failures += !test_runtime_reuse(gpu);
 
     std::cout << "\nTests passed: "
               << tests - failures << "/" << tests << '\n';

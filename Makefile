@@ -42,7 +42,7 @@ GPU_LDLIBS := \
 all: cpu gpu
 
 # Build the PiNN static library
-$(LIBRARY): $(BUILD_DIR)/tensor/tensor.o $(BUILD_DIR)/cpu/matmul.o $(BUILD_DIR)/ops/activation.o $(BUILD_DIR)/gpu/matmul.o $(BUILD_DIR)/gpu/relu.o
+$(LIBRARY): $(BUILD_DIR)/tensor/tensor.o $(BUILD_DIR)/cpu/matmul.o $(BUILD_DIR)/ops/activation.o $(BUILD_DIR)/gpu/matmul.o $(BUILD_DIR)/gpu/relu.o $(BUILD_DIR)/gpu/runtime.o
 	@mkdir -p $(LIB_DIR)
 	$(AR) rcs $@ $^
 
@@ -62,12 +62,17 @@ $(BUILD_DIR)/cpu/matmul.o: src/cpu/matmul.cpp include/pinn/cpu/matmul.h
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
 # GPU implementation
-$(BUILD_DIR)/gpu/matmul.o: src/gpu/matmul.cpp include/pinn/gpu/matmul.h | build
+$(BUILD_DIR)/gpu/matmul.o: src/gpu/matmul.cpp src/gpu/internal/matmul.h | build
 	@mkdir -p $(BUILD_DIR)/gpu
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -pthread $(GPU_CPPFLAGS) -c $< -o $@
 
 # GPU ReLU implementation
-$(BUILD_DIR)/gpu/relu.o: src/gpu/relu.cpp include/pinn/gpu/relu.h | build
+$(BUILD_DIR)/gpu/relu.o: src/gpu/relu.cpp src/gpu/internal/relu.h | build
+	@mkdir -p $(BUILD_DIR)/gpu
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -pthread $(GPU_CPPFLAGS) -c $< -o $@
+
+# GPU Runtime
+$(BUILD_DIR)/gpu/runtime.o: src/gpu/runtime.cpp include/pinn/gpu/runtime.h src/gpu/internal/matmul.h src/gpu/internal/relu.h | build
 	@mkdir -p $(BUILD_DIR)/gpu
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -pthread $(GPU_CPPFLAGS) -c $< -o $@
 
@@ -145,4 +150,12 @@ test-gpu-matmul: $(BUILD_DIR)/gpu/test-matmul
 	sudo ./$(BUILD_DIR)/gpu/test-matmul
 
 $(BUILD_DIR)/gpu/test-matmul: tests/gpu/matmul.cpp $(LIBRARY)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -pthread $< $(LIBRARY) -o $@ $(GPU_LDLIBS)
+
+# GPU Runtime test
+test-gpu-runtime: $(BUILD_DIR)/gpu/test-runtime
+	sudo ./$(BUILD_DIR)/gpu/test-runtime
+
+$(BUILD_DIR)/gpu/test-runtime: tests/gpu/runtime.cpp $(LIBRARY)
+	@mkdir -p $(BUILD_DIR)/gpu
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -pthread $< $(LIBRARY) -o $@ $(GPU_LDLIBS)

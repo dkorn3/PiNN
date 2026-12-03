@@ -1,4 +1,4 @@
-#include <pinn/gpu/relu.h>
+#include <pinn/gpu/runtime.h>
 #include <pinn/tensor.h>
 
 #include <cmath>
@@ -6,7 +6,7 @@
 #include <iostream>
 #include <vector>
 
-bool test_size(std::size_t size) {
+bool test_size(pinn::gpu::Runtime& gpu, std::size_t size) {
     std::vector<float> input(size);
     std::vector<float> output(size, -999.0f);
 
@@ -16,7 +16,7 @@ bool test_size(std::size_t size) {
         );
     }
 
-    pinn::gpu::relu(input.data(), output.data(), size);
+    gpu.relu(input.data(), output.data(), size);
 
     for (std::size_t i = 0; i < size; ++i) {
         const float expected = input[i] > 0.0f ? input[i] : 0.0f;
@@ -34,7 +34,7 @@ bool test_size(std::size_t size) {
     return true;
 }
 
-bool test_tensor_in_place() {
+bool test_tensor_in_place(pinn::gpu::Runtime& gpu) {
     pinn::Tensor tensor({17});
 
     for (std::size_t i = 0; i < tensor.size(); ++i) {
@@ -43,7 +43,7 @@ bool test_tensor_in_place() {
         );
     }
 
-    pinn::gpu::relu(tensor);
+    gpu.relu(tensor.data(), tensor.data(), tensor.size());
 
     for (std::size_t i = 0; i < tensor.size(); ++i) {
         const int value = static_cast<int>(i % 7) - 3;
@@ -60,6 +60,8 @@ bool test_tensor_in_place() {
 }
 
 int main() {
+    pinn::gpu::Runtime gpu;
+
     int failures = 0;
     int tests = 0;
 
@@ -67,11 +69,11 @@ int main() {
         1, 3, 15, 16, 17, 31, 32, 33, 64, 127, 256, 1024
     }) {
         ++tests;
-        failures += !test_size(size);
+        failures += !test_size(gpu, size);
     }
 
     ++tests;
-    failures += !test_tensor_in_place();
+    failures += !test_tensor_in_place(gpu);
 
     std::cout << "\nTests passed: "
               << tests - failures << "/" << tests << '\n';
